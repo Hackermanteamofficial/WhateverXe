@@ -111,3 +111,30 @@ jobs:
           fi
           gh release edit "$RELEASE_TAG" --notes-file ../release-notes.md
           gh release upload "$RELEASE_TAG" ./*.zip SHA256SUMS --clobber
+
+  publish-fork:
+    name: Publish test build to this fork's Releases
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Artifacts
+          path: dist
+      - name: Create prerelease with the zips
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          gh release delete gputicks-test --cleanup-tag --yes || true
+          gh release create gputicks-test --target "$TARGET_SHA" --prerelease \
+            --title "gputicks test build" \
+            --notes "WhateverXe 0.8.6 + -wex-skip-gputicks (unofficial test build)" \
+            ./*.zip SHA256SUMS
